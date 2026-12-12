@@ -1,15 +1,48 @@
 
 import requests
 import urllib.parse
+import csv
 import os
+from datetime import datetime
 
-key = os.getenv("GRAPHHOPPER_API_KEY")
-
-if not key:
-    raise ValueError("GraphHopper API Key is not configured!")
+key = "ganti api key masing-masing"
 
 geocode_url = "https://graphhopper.com/api/1/geocode?"
 route_url = "https://graphhopper.com/api/1/route?"
+
+# Nama file untuk menyimpan riwayat perjalanan
+csv_file = "trip_history.csv"
+
+
+# Fungsi untuk menyimpan riwayat perjalanan ke CSV
+def save_trip_history(start, destination, vehicle, distance, duration):
+    file_exists = os.path.isfile(csv_file)
+
+    with open(csv_file, mode="a", newline="", encoding="utf-8") as file:
+        fieldnames = [
+            "Date",
+            "Starting Location",
+            "Destination",
+            "Vehicle",
+            "Distance (km)",
+            "Duration (minutes)"
+        ]
+
+        writer = csv.DictWriter(file, fieldnames=fieldnames)
+
+        if not file_exists:
+            writer.writeheader()
+
+        writer.writerow({
+            "Date": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+            "Starting Location": start,
+            "Destination": destination,
+            "Vehicle": vehicle,
+            "Distance (km)": round(distance, 2),
+            "Duration (minutes)": round(duration, 2)
+        })
+
+    print("Trip history successfully saved to", csv_file)
 
 
 # Fungsi untuk mencari koordinat lokasi
@@ -43,7 +76,6 @@ def geocoding(location, key):
 
             name = hit.get("name", location)
             value = hit.get("osm_value", "unknown")
-
             country = hit.get("country", "")
             state = hit.get("state", "")
 
@@ -91,6 +123,33 @@ def geocoding(location, key):
         return 0, "null", "null", location
 
     return json_status, lat, lng, new_loc
+
+
+# Fungsi untuk mengubah durasi menjadi jam dan menit
+def format_duration(minutes):
+    total_minutes = int(round(minutes))
+    hours = total_minutes // 60
+    remaining_minutes = total_minutes % 60
+
+    if hours == 0:
+        return str(remaining_minutes) + " menit"
+    elif remaining_minutes == 0:
+        return str(hours) + " jam"
+    else:
+        return str(hours) + " jam " + str(remaining_minutes) + " menit"
+
+
+# Fungsi untuk menampilkan ringkasan perjalanan
+def show_trip_summary(start, destination, vehicle, distance_km, time_minutes):
+    print("=================================================")
+    print("Trip Summary")
+    print("=================================================")
+    print("Starting Location : " + start)
+    print("Destination       : " + destination)
+    print("Vehicle           : " + vehicle)
+    print("Distance          : " + format(distance_km, ".2f") + " km")
+    print("Estimated Time    : " + format_duration(time_minutes))
+    print("=================================================")
 
 
 # Program utama
@@ -194,17 +253,30 @@ while True:
                 distance = paths_data["paths"][0]["distance"] / 1000
                 time = paths_data["paths"][0]["time"] / 1000 / 60
 
+                # Menampilkan Trip Summary
+                show_trip_summary(
+                    orig[3], dest[3], vehicle, distance, time
+                )
+
                 print("=================================================")
                 print("Directions from " + orig[3] + " to " + dest[3] + " by " + vehicle)
-                print("=================================================")
-                print("Distance: " + str(round(distance, 2)) + " km")
-                print("Travel Time: " + str(round(time, 2)) + " minutes")
                 print("=================================================")
 
                 # Menampilkan petunjuk arah perjalanan
                 for each in paths_data["paths"][0]["instructions"]:
                     print(each["text"] + " (" +
                           str(round(each["distance"], 2)) + " m)")
+
+                print("**************************************************")
+
+                # Menyimpan perjalanan setelah rute berhasil ditemukan
+                save_trip_history(
+                    orig[3],
+                    dest[3],
+                    vehicle,
+                    distance,
+                    time
+                )
 
                 print("**************************************************")
 
