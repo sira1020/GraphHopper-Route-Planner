@@ -118,16 +118,33 @@ while True:
         op = "&point=" + str(orig[1]) + "%2C" + str(orig[2])
         dp = "&point=" + str(dest[1]) + "%2C" + str(dest[2])
 
+        
         paths_url = route_url + urllib.parse.urlencode({
             "key": key,
             "vehicle": vehicle
         }) + op + dp
 
-        paths_reply = requests.get(paths_url)
-        paths_status = paths_reply.status_code
-        paths_data = paths_reply.json()
+        try:
+            paths_reply = requests.get(paths_url, timeout=15)
+            paths_reply.raise_for_status()
+            paths_data = paths_reply.json()
+            paths_status = paths_reply.status_code
 
-        print("Routing API Status: " + str(paths_status))
+        except requests.exceptions.Timeout:
+            print("Error: Routing request timed out!")
+            continue
+
+        except requests.exceptions.ConnectionError:
+            print("Error: Unable to connect to Routing API!")
+            continue
+
+        except requests.exceptions.RequestException as e:
+            print("Routing API Request Error:", e)
+            continue
+
+        except ValueError:
+            print("Error: Invalid response from Routing API!")
+            continue
 
 
         if paths_status == 200:
