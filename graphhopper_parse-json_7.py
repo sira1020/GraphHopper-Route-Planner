@@ -1,19 +1,13 @@
-
 import requests
 import urllib.parse
-import os
 
-key = os.getenv("GRAPHHOPPER_API_KEY")
-
-if not key:
-    raise ValueError("GraphHopper API Key is not configured!")
+key = "ganti api key masing-masing"
 
 geocode_url = "https://graphhopper.com/api/1/geocode?"
 route_url = "https://graphhopper.com/api/1/route?"
 
 
 def geocoding(location, key):
-    # Validate empty location
     while not location.strip():
         print("Error: Location cannot be empty!")
         location = input("Enter the location again: ").strip()
@@ -37,7 +31,6 @@ def geocoding(location, key):
 
             name = hit.get("name", location)
             value = hit.get("osm_value", "unknown")
-
             country = hit.get("country", "")
             state = hit.get("state", "")
 
@@ -48,7 +41,8 @@ def geocoding(location, key):
             else:
                 new_loc = name
 
-            print("Location found:", new_loc)
+            print("Geocoding API URL for " + new_loc +
+                  " (Location Type: " + value + ")\n" + url)
 
         elif json_status == 200:
             lat = "null"
@@ -81,6 +75,32 @@ def geocoding(location, key):
 
     return json_status, lat, lng, new_loc
 
+
+def format_duration(minutes):
+    # Mengubah durasi menit menjadi format jam dan menit
+    total_minutes = int(round(minutes))
+    hours = total_minutes // 60
+    remaining_minutes = total_minutes % 60
+
+    if hours == 0:
+        return str(remaining_minutes) + " menit"
+    elif remaining_minutes == 0:
+        return str(hours) + " jam"
+    else:
+        return str(hours) + " jam " + str(remaining_minutes) + " menit"
+
+
+def show_trip_summary(start, destination, vehicle, distance_km, time_minutes):
+    # Menampilkan ringkasan perjalanan sebelum petunjuk arah
+    print("=================================================")
+    print("Trip Summary")
+    print("=================================================")
+    print("Starting Location : " + start)
+    print("Destination       : " + destination)
+    print("Vehicle           : " + vehicle)
+    print("Distance          : " + format(distance_km, ".2f") + " km")
+    print("Estimated Time    : " + format_duration(time_minutes))
+    print("=================================================")
 
 
 while True:
@@ -118,7 +138,6 @@ while True:
         op = "&point=" + str(orig[1]) + "%2C" + str(orig[2])
         dp = "&point=" + str(dest[1]) + "%2C" + str(dest[2])
 
-        
         paths_url = route_url + urllib.parse.urlencode({
             "key": key,
             "vehicle": vehicle
@@ -146,16 +165,15 @@ while True:
             print("Error: Invalid response from Routing API!")
             continue
 
-
         if paths_status == 200:
             distance = paths_data["paths"][0]["distance"] / 1000
             time = paths_data["paths"][0]["time"] / 1000 / 60
 
+            # Menampilkan Trip Summary sebelum Directions
+            show_trip_summary(orig[3], dest[3], vehicle, distance, time)
+
             print("=================================================")
             print("Directions from " + orig[3] + " to " + dest[3] + " by " + vehicle)
-            print("=================================================")
-            print("Distance: " + str(round(distance, 2)) + " km")
-            print("Travel Time: " + str(round(time, 2)) + " minutes")
             print("=================================================")
 
             for each in paths_data["paths"][0]["instructions"]:
@@ -165,7 +183,8 @@ while True:
             print("**************************************************")
 
         else:
-            print("Error message: " + paths_data["message"])
+            print("Error message: " +
+                  paths_data.get("message", "Unknown routing error"))
             print("**************************************************")
 
     else:
