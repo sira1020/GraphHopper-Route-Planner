@@ -65,6 +65,35 @@ def geocoding(location, key):
     return json_status, lat, lng, new_loc
 
 
+def format_duration(minutes):
+    # Ubah durasi (menit) menjadi format jam dan menit agar mudah dibaca,
+    # contoh: 52 menit atau 2 jam 15 menit
+    total_minutes = int(round(minutes))
+    hours = total_minutes // 60
+    remaining_minutes = total_minutes % 60
+
+    if hours == 0:
+        return str(remaining_minutes) + " menit"
+    elif remaining_minutes == 0:
+        return str(hours) + " jam"
+    else:
+        return str(hours) + " jam " + str(remaining_minutes) + " menit"
+
+
+def show_trip_summary(start, destination, vehicle, distance_km, time_minutes):
+    # Tampilkan ringkasan perjalanan secara terstruktur dan terpisah dari
+    # petunjuk arah, supaya hasil pencarian rute lebih mudah dibaca
+    print("=================================================")
+    print("Trip Summary")
+    print("=================================================")
+    print("Starting Location : " + start)
+    print("Destination       : " + destination)
+    print("Vehicle           : " + vehicle)
+    print("Distance          : " + format(distance_km, ".2f") + " km")
+    print("Estimated Time    : " + format_duration(time_minutes))
+    print("=================================================")
+
+
 while True:
     print("\n+++++++++++++++++++++++++++++++++++++++++++++")
     print("Vehicle profiles available on Graphhopper:")
@@ -116,11 +145,11 @@ while True:
             distance = paths_data["paths"][0]["distance"] / 1000
             time = paths_data["paths"][0]["time"] / 1000 / 60
 
+            # Tampilkan ringkasan perjalanan sebelum petunjuk arah
+            show_trip_summary(orig[3], dest[3], vehicle, distance, time)
+
             print("=================================================")
             print("Directions from " + orig[3] + " to " + dest[3] + " by " + vehicle)
-            print("=================================================")
-            print("Distance: " + str(round(distance, 2)) + " km")
-            print("Travel Time: " + str(round(time, 2)) + " minutes")
             print("=================================================")
 
             for each in paths_data["paths"][0]["instructions"]:
