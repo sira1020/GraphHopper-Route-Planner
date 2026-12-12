@@ -1,16 +1,22 @@
 
 import requests
 import urllib.parse
+import os
 
-key = "gnati api key masing-masing"
+key = os.getenv("GRAPHHOPPER_API_KEY")
+
+if not key:
+    raise ValueError("GraphHopper API Key is not configured!")
 
 geocode_url = "https://graphhopper.com/api/1/geocode?"
 route_url = "https://graphhopper.com/api/1/route?"
 
 
 def geocoding(location, key):
-    while location == "":
-        location = input("Enter the location again: ")
+    # Validate empty location
+    while not location.strip():
+        print("Error: Location cannot be empty!")
+        location = input("Enter the location again: ").strip()
 
     url = geocode_url + urllib.parse.urlencode({
         "q": location,
@@ -18,51 +24,63 @@ def geocoding(location, key):
         "key": key
     })
 
-    replydata = requests.get(url)
-    json_data = replydata.json()
-    json_status = replydata.status_code
+    try:
+        replydata = requests.get(url, timeout=15)
+        json_data = replydata.json()
+        json_status = replydata.status_code
 
-    if json_status == 200 and len(json_data["hits"]) != 0:
-        lat = json_data["hits"][0]["point"]["lat"]
-        lng = json_data["hits"][0]["point"]["lng"]
+        if json_status == 200 and len(json_data.get("hits", [])) != 0:
+            hit = json_data["hits"][0]
 
-        name = json_data["hits"][0]["name"]
-        value = json_data["hits"][0]["osm_value"]
+            lat = hit["point"]["lat"]
+            lng = hit["point"]["lng"]
 
-        if "country" in json_data["hits"][0]:
-            country = json_data["hits"][0]["country"]
+            name = hit.get("name", location)
+            value = hit.get("osm_value", "unknown")
+
+            country = hit.get("country", "")
+            state = hit.get("state", "")
+
+            if state and country:
+                new_loc = name + ", " + state + ", " + country
+            elif country:
+                new_loc = name + ", " + country
+            else:
+                new_loc = name
+
+            print("Location found:", new_loc)
+
+        elif json_status == 200:
+            lat = "null"
+            lng = "null"
+            new_loc = location
+            print("Location not found:", location)
+
         else:
-            country = ""
+            lat = "null"
+            lng = "null"
+            new_loc = location
+            print("Geocoding API Error:",
+                  json_data.get("message", "Unknown API error"))
 
-        if "state" in json_data["hits"][0]:
-            state = json_data["hits"][0]["state"]
-        else:
-            state = ""
+    except requests.exceptions.Timeout:
+        print("Error: Geocoding request timed out!")
+        return 0, "null", "null", location
 
-        if len(state) != 0 and len(country) != 0:
-            new_loc = name + ", " + state + ", " + country
-        elif len(country) != 0:
-            new_loc = name + ", " + country
-        else:
-            new_loc = name
+    except requests.exceptions.ConnectionError:
+        print("Error: Unable to connect to Geocoding API!")
+        return 0, "null", "null", location
 
-        print("Geocoding API URL for " + new_loc +
-              " (Location Type: " + value + ")\n" + url)
+    except requests.exceptions.RequestException as e:
+        print("Request Error:", e)
+        return 0, "null", "null", location
 
-    elif json_status == 200:
-        lat = "null"
-        lng = "null"
-        new_loc = location
-        print("Location not found:", location)
-
-    else:
-        lat = "null"
-        lng = "null"
-        new_loc = location
-        print("Geocoding API Error:",
-              json_data.get("message", "Unknown API error"))
+    except (ValueError, KeyError, TypeError):
+        print("Error: Invalid response from Geocoding API!")
+        return 0, "null", "null", location
 
     return json_status, lat, lng, new_loc
+
 
 
 while True:
@@ -100,17 +118,34 @@ while True:
         op = "&point=" + str(orig[1]) + "%2C" + str(orig[2])
         dp = "&point=" + str(dest[1]) + "%2C" + str(dest[2])
 
+        
         paths_url = route_url + urllib.parse.urlencode({
             "key": key,
             "vehicle": vehicle
         }) + op + dp
 
-        paths_reply = requests.get(paths_url)
-        paths_status = paths_reply.status_code
-        paths_data = paths_reply.json()
+        try:
+            paths_reply = requests.get(paths_url, timeout=15)
+            paths_reply.raise_for_status()
+            paths_data = paths_reply.json()
+            paths_status = paths_reply.status_code
 
-        print("Routing API Status: " + str(paths_status))
-        print("Routing API URL:\n" + paths_url)
+        except requests.exceptions.Timeout:
+            print("Error: Routing request timed out!")
+            continue
+
+        except requests.exceptions.ConnectionError:
+            print("Error: Unable to connect to Routing API!")
+            continue
+
+        except requests.exceptions.RequestException as e:
+            print("Routing API Request Error:", e)
+            continue
+
+        except ValueError:
+            print("Error: Invalid response from Routing API!")
+            continue
+
 
         if paths_status == 200:
             distance = paths_data["paths"][0]["distance"] / 1000
