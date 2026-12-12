@@ -5,13 +5,7 @@ import csv
 import os
 from datetime import datetime
 
-# Mengambil API Key dari environment variable
-key = os.getenv("GRAPHHOPPER_API_KEY")
-
-if not key:
-    print("GraphHopper API Key belum diatur.")
-    print("Atur GRAPHHOPPER_API_KEY terlebih dahulu.")
-    exit()
+key = "ganti api key masing-masing"
 
 geocode_url = "https://graphhopper.com/api/1/geocode?"
 route_url = "https://graphhopper.com/api/1/route?"
@@ -20,13 +14,11 @@ route_url = "https://graphhopper.com/api/1/route?"
 csv_file = "trip_history.csv"
 
 
-# Fungsi untuk menyimpan riwayat perjalanan ke CSV
 def save_trip_history(start, destination, vehicle, distance, duration):
-
+    # Menyimpan riwayat perjalanan ke file CSV
     file_exists = os.path.isfile(csv_file)
 
     with open(csv_file, mode="a", newline="", encoding="utf-8") as file:
-
         fieldnames = [
             "Date",
             "Starting Location",
@@ -38,11 +30,9 @@ def save_trip_history(start, destination, vehicle, distance, duration):
 
         writer = csv.DictWriter(file, fieldnames=fieldnames)
 
-        # Membuat header jika file belum tersedia
         if not file_exists:
             writer.writeheader()
 
-        # Menambahkan data perjalanan baru
         writer.writerow({
             "Date": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
             "Starting Location": start,
@@ -55,11 +45,11 @@ def save_trip_history(start, destination, vehicle, distance, duration):
     print("Trip history successfully saved to", csv_file)
 
 
-# Fungsi untuk mencari koordinat lokasi
 def geocoding(location, key):
-
-    while location.strip() == "":
-        location = input("Enter the location again: ")
+    # Validasi input lokasi kosong
+    while not location.strip():
+        print("Error: Location cannot be empty!")
+        location = input("Enter the location again: ").strip()
 
     url = geocode_url + urllib.parse.urlencode({
         "q": location,
@@ -69,57 +59,92 @@ def geocoding(location, key):
 
     try:
         replydata = requests.get(url, timeout=15)
+        replydata.raise_for_status()
         json_data = replydata.json()
         json_status = replydata.status_code
 
-    except requests.exceptions.RequestException as e:
-        print("Geocoding connection error:", e)
+        if json_status == 200 and len(json_data.get("hits", [])) != 0:
+            hit = json_data["hits"][0]
+
+            lat = hit["point"]["lat"]
+            lng = hit["point"]["lng"]
+
+            name = hit.get("name", location)
+            value = hit.get("osm_value", "unknown")
+            country = hit.get("country", "")
+            state = hit.get("state", "")
+
+            if state and country:
+                new_loc = name + ", " + state + ", " + country
+            elif country:
+                new_loc = name + ", " + country
+            else:
+                new_loc = name
+
+            print("Geocoding API URL for " + new_loc +
+                  " (Location Type: " + value + ")\n" + url)
+
+        elif json_status == 200:
+            lat = "null"
+            lng = "null"
+            new_loc = location
+            print("Location not found:", location)
+
+        else:
+            lat = "null"
+            lng = "null"
+            new_loc = location
+            print("Geocoding API Error:",
+                  json_data.get("message", "Unknown API error"))
+
+    except requests.exceptions.Timeout:
+        print("Error: Geocoding request timed out!")
         return 0, "null", "null", location
 
-    if json_status == 200 and len(json_data.get("hits", [])) != 0:
+    except requests.exceptions.ConnectionError:
+        print("Error: Unable to connect to Geocoding API!")
+        return 0, "null", "null", location
 
-        lat = json_data["hits"][0]["point"]["lat"]
-        lng = json_data["hits"][0]["point"]["lng"]
+    except requests.exceptions.RequestException as e:
+        print("Request Error:", e)
+        return 0, "null", "null", location
 
-        name = json_data["hits"][0]["name"]
-        value = json_data["hits"][0]["osm_value"]
-
-        country = json_data["hits"][0].get("country", "")
-        state = json_data["hits"][0].get("state", "")
-
-        if len(state) != 0 and len(country) != 0:
-            new_loc = name + ", " + state + ", " + country
-        elif len(country) != 0:
-            new_loc = name + ", " + country
-        else:
-            new_loc = name
-
-        print("Geocoding API successfully found:", new_loc)
-        print("Location Type:", value)
-
-    elif json_status == 200:
-
-        lat = "null"
-        lng = "null"
-        new_loc = location
-
-        print("Location not found:", location)
-
-    else:
-
-        lat = "null"
-        lng = "null"
-        new_loc = location
-
-        print("Geocoding API Error:",
-              json_data.get("message", "Unknown API error"))
+    except (ValueError, KeyError, TypeError):
+        print("Error: Invalid response from Geocoding API!")
+        return 0, "null", "null", location
 
     return json_status, lat, lng, new_loc
 
 
+def format_duration(minutes):
+    # Mengubah durasi menit menjadi format jam dan menit
+    total_minutes = int(round(minutes))
+    hours = total_minutes // 60
+    remaining_minutes = total_minutes % 60
+
+    if hours == 0:
+        return str(remaining_minutes) + " menit"
+    elif remaining_minutes == 0:
+        return str(hours) + " jam"
+    else:
+        return str(hours) + " jam " + str(remaining_minutes) + " menit"
+
+
+def show_trip_summary(start, destination, vehicle, distance_km, time_minutes):
+    # Menampilkan ringkasan perjalanan
+    print("=================================================")
+    print("Trip Summary")
+    print("=================================================")
+    print("Starting Location : " + start)
+    print("Destination       : " + destination)
+    print("Vehicle           : " + vehicle)
+    print("Distance          : " + format(distance_km, ".2f") + " km")
+    print("Estimated Time    : " + format_duration(time_minutes))
+    print("=================================================")
+
+
 # Program utama
 while True:
-
     print("\n+++++++++++++++++++++++++++++++++++++++++++++")
     print("Vehicle profiles available on Graphhopper:")
     print("+++++++++++++++++++++++++++++++++++++++++++++")
@@ -168,29 +193,38 @@ while True:
         }) + op + dp
 
         try:
-            paths_reply = requests.get(paths_url, timeout=30)
-            paths_status = paths_reply.status_code
+            paths_reply = requests.get(paths_url, timeout=15)
+            paths_reply.raise_for_status()
             paths_data = paths_reply.json()
+            paths_status = paths_reply.status_code
 
-        except requests.exceptions.RequestException as e:
-            print("Routing connection error:", e)
+        except requests.exceptions.Timeout:
+            print("Error: Routing request timed out!")
             continue
 
-        print("Routing API Status:", paths_status)
+        except requests.exceptions.ConnectionError:
+            print("Error: Unable to connect to Routing API!")
+            continue
+
+        except requests.exceptions.RequestException as e:
+            print("Routing API Request Error:", e)
+            continue
+
+        except ValueError:
+            print("Error: Invalid response from Routing API!")
+            continue
 
         if paths_status == 200:
-
             distance = paths_data["paths"][0]["distance"] / 1000
             time = paths_data["paths"][0]["time"] / 1000 / 60
+
+            # Menampilkan Trip Summary sebelum Directions
+            show_trip_summary(orig[3], dest[3], vehicle, distance, time)
 
             print("=================================================")
             print("Directions from " + orig[3] + " to " + dest[3] + " by " + vehicle)
             print("=================================================")
-            print("Distance:", round(distance, 2), "km")
-            print("Travel Time:", round(time, 2), "minutes")
-            print("=================================================")
 
-            # Menampilkan petunjuk arah perjalanan
             for each in paths_data["paths"][0]["instructions"]:
                 print(each["text"] + " (" +
                       str(round(each["distance"], 2)) + " m)")
