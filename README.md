@@ -17,6 +17,46 @@ dan petunjuk arah perjalanan.
 - **CSV Trip History** (Assyira Anwar) — riwayat pencarian rute tersimpan
   otomatis ke file `trip_history.csv`.
 
+## Cara Mengunduh
+
+Aplikasi ini dijalankan di komputer sendiri, jadi unduh dulu repositorinya dari GitHub. Pilih salah satu cara:
+
+**Cara 1 — Clone dengan Git (disarankan)**
+
+Syarat: komputer sudah terpasang Git. Kalau belum, unduh dan pasang dulu dari [git-scm.com](https://git-scm.com/), atau gunakan Cara 2 di bawah.
+
+1. Buka **CMD** (Command Prompt), PowerShell, atau Terminal.
+2. Pindah ke folder tempat project akan disimpan, contohnya:
+
+   ```bash
+   cd Documents
+   ```
+
+3. Unduh repositori dengan perintah berikut:
+
+   ```bash
+   git clone https://github.com/sira1020/GraphHopper-Route-Planner.git
+   ```
+
+4. Masuk ke folder hasil unduhan:
+
+   ```bash
+   cd GraphHopper-Route-Planner
+   ```
+
+Dengan cara ini, kalau ada perubahan baru di GitHub, cukup jalankan `git pull` dari dalam folder tersebut untuk memperbaruinya.
+
+> Jika muncul error `git is not recognized`, berarti Git belum terpasang. Pasang Git dari git-scm.com lalu ulangi, atau gunakan Cara 2.
+
+**Cara 2 — Download ZIP (tanpa Git)**
+
+1. Buka halaman repositori di GitHub.
+2. Klik tombol hijau **Code**, lalu pilih **Download ZIP**.
+3. Ekstrak file ZIP yang terunduh.
+4. Buka CMD, lalu masuk ke folder hasil ekstrak dengan perintah `cd` diikuti nama foldernya.
+
+Setelah terunduh, lanjutkan ke langkah **Cara Menjalankan** di bawah ini.
+
 ## Cara Menjalankan
 
 1. Pasang library yang dibutuhkan:
